@@ -2,7 +2,7 @@
 
 Requires the original ENCODE BED, official JSON metadata, UCSC chain and liftOver.
 """
-import argparse,gzip,hashlib,json,subprocess,sys
+import argparse,gzip,hashlib,json,os,subprocess,sys
 from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
@@ -40,7 +40,11 @@ def main():
         lift=pd.DataFrame({'c':'chr'+peaks.Chrom,'s':peaks.Start,'e':peaks.End,'id':np.arange(len(peaks))})
         lift.to_csv(bed,sep='\t',header=False,index=False)
         dest=data/'ENCFF421XIL.GRCh37.bed4';unmapped=data/'ENCFF421XIL.unmapped.bed'
-        subprocess.run([args.liftover,f"-minMatch={get_config()['atac']['liftover_min_match']}",str(bed),str(data/'hg38ToHg19.over.chain.gz'),str(dest),str(unmapped)],check=True)
+        env=dict(os.environ)
+        if sys.platform=='darwin':
+            # Bioconda's arm64 liftOver links Homebrew's libpng/xz paths; let it fall back to the Conda env's copies.
+            env.setdefault('DYLD_FALLBACK_LIBRARY_PATH',str(Path(sys.prefix)/'lib'))
+        subprocess.run([args.liftover,f"-minMatch={get_config()['atac']['liftover_min_match']}",str(bed),str(data/'hg38ToHg19.over.chain.gz'),str(dest),str(unmapped)],check=True,env=env)
         mapped=pd.read_csv(dest,sep='\t',header=None,names=['Chrom','Start','End','id'])
         if mapped.id.duplicated().any(): raise ValueError('Nonunique lifted peak')
         peaks=peaks.iloc[mapped.id].reset_index(drop=True).copy()

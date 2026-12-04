@@ -4,6 +4,8 @@ RUN micromamba create -y -n capstone -f /tmp/environment.yml && micromamba clean
 ENV ENV_NAME=capstone MPLBACKEND=Agg MPLCONFIGDIR=/tmp/matplotlib
 WORKDIR /workspace
 # Explicit allowlist: full datasets, local executables and private notebooks are never copied.
+COPY --chown=$MAMBA_USER:$MAMBA_USER run.py run.py
+COPY --chown=$MAMBA_USER:$MAMBA_USER config/ config/
 COPY --chown=$MAMBA_USER:$MAMBA_USER src/ src/
 COPY --chown=$MAMBA_USER:$MAMBA_USER scripts/ scripts/
 COPY --chown=$MAMBA_USER:$MAMBA_USER tests/ tests/

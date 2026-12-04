@@ -1,5 +1,8 @@
 **
 !environment.yml
+!run.py
+!config/
+!config/*.json
 !src/
 !src/*.py
 !scripts/
