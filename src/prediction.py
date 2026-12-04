@@ -7,15 +7,17 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr, linregress
 
+from src.config import REPO_ROOT, get_config, reference_bfile
 from src.eqtl import fit_cis
 from src.prs import clump
-from src.utils import REPO_ROOT
 
-THRESHOLDS = (1., .05, .01, .001, .00001)
+_SETTINGS = get_config()['expression_prediction']
+THRESHOLDS = tuple(_SETTINGS['thresholds'])
+CIS_WINDOW_BP = get_config()['cis_window_bp']
 WORK = REPO_ROOT / 'data/prediction_work'
 RESULTS = REPO_ROOT / 'results/expression_prediction'
 # pilot150 is kept frozen but superseded: its sampler drew moderate/weak genes from few chromosomes.
-PRIMARY_RUN = 'pilot150_v2'
+PRIMARY_RUN = _SETTINGS['primary_run']
 
 
 def digest(path):
@@ -42,6 +44,32 @@ def best_threshold(validation):
     if valid.empty:
         return None
     return valid.sort_values(['Predictive_R2', 'Threshold'], ascending=[False, False]).iloc[0]
+
+
+def balanced_pick(frame, n, seed, sampler='chromosome-interleaved'):
+    """Draw up to `n` genes round-robin across chromosome x length x SNP-density x variability strata.
+
+    Deterministic for a given seed. 'sorted' reproduces the superseded pilot150 draw.
+    """
+    rng = np.random.default_rng(seed)
+    groups = list(frame.groupby(['Gene_Chr', 'Length_Bin', 'Density_Bin', 'Variability_Bin'], sort=True))
+    buckets = [rng.permutation(g.index).tolist() for _, g in groups]
+    if sampler == 'chromosome-interleaved':
+        # 'sorted' (pilot150) visited strata in string-sorted chromosome order, so a partial
+        # pass drew only from chromosomes 1, 10, 11, ... Instead, shuffle strata within each
+        # chromosome and take one stratum per chromosome in turn.
+        chromosomes = [key[0] for key, _ in groups]
+        order = rng.permutation(len(buckets))
+        rank, seen = {}, {}
+        for i in order:
+            rank[i] = seen.get(chromosomes[i], 0); seen[chromosomes[i]] = rank[i] + 1
+        buckets = [buckets[i] for i in sorted(order, key=lambda i: (rank[i], int(chromosomes[i])))]
+    chosen = []
+    while len(chosen) < min(n, len(frame)):
+        for bucket in buckets:
+            if bucket and len(chosen) < n:
+                chosen.append(bucket.pop())
+    return frame.loc[chosen].copy()
 
 
 def split_ids():
@@ -86,7 +114,8 @@ def chromosome_data(chrom):
 
 
 def gene_data(gene, variants, genotypes, columns):
-    region = variants.POS.between(max(1, int(gene.Gene_Start)-500000), int(gene.Gene_End)+500000)
+    """Genotypes for SNPs in the inclusive cis window [start - window, end + window] (one-based, clipped at 1)."""
+    region = variants.POS.between(max(1, int(gene.Gene_Start)-CIS_WINDOW_BP), int(gene.Gene_End)+CIS_WINDOW_BP)
     frame = variants.loc[region].reset_index(drop=True).copy()
     g = np.asarray(genotypes[region], dtype=float)
     g[g < 0] = np.nan
@@ -116,7 +145,7 @@ def scores_from_frame(frame, weights, ids):
 def fit_gene(gene, frame, associations, train_y, validation_y, groups, destination,
              bfile=None, keep=None):
     destination.mkdir(parents=True, exist_ok=True)
-    bfile = bfile or REPO_ROOT/f'data/LDREF/1000G.EUR.{int(gene.Gene_Chr)}'
+    bfile = bfile or reference_bfile(gene.Gene_Chr)
     keep = keep or REPO_ROOT/'data/week4_results/train.keep'
     indexes = clump(associations, bfile, destination/'training_clump', keep=keep)
     independent = associations.loc[associations.SNP.isin(indexes)].copy()

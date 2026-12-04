@@ -3,7 +3,6 @@
 Writes only under ignored data/private_part2/. No association scan, clumping, or
 genotype conversion is rerun. The source private genotype files are read only.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -15,15 +14,9 @@ import pandas as pd
 from scipy.stats import pearsonr, spearmanr
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.prs import read_bim, relative_position
+from src.plotting import save_figure
+from src.prs import read_bim, relative_position, standardize
 from src.utils import REPO_ROOT
-
-
-def save_figure(fig, output):
-    fig.tight_layout()
-    fig.savefig(output.with_suffix('.png'), dpi=320)
-    fig.savefig(output.with_suffix('.pdf'))
-    plt.close(fig)
 
 
 def manual_target_score(bfile, weights):
@@ -102,8 +95,8 @@ def build_private_report():
         if set(full.index) != set(reference.index) or not set(weights.SNP) <= set(full_weights.SNP):
             raise ValueError('Full/common score comparison does not use the same reference people')
         full = full.reindex(reference.index)
-        common_z = (reference - reference.mean()) / reference.std(ddof=1)
-        full_z = (full - full.mean()) / full.std(ddof=1)
+        common_z = standardize(reference)
+        full_z = standardize(full)
         full_percentile = 100 * (full.rank(method='average') - .5) / len(full)
         common_percentile = 100 * (reference.rank(method='average') - .5) / len(reference)
         shift = (full_percentile - common_percentile).abs()

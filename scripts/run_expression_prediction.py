@@ -11,32 +11,14 @@ import sys
 import numpy as np
 import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.prediction import (THRESHOLDS, WORK, RESULTS, PRIMARY_RUN, digest, split_ids, load_expression,
+from src.prediction import (THRESHOLDS, WORK, RESULTS, PRIMARY_RUN, balanced_pick, digest, split_ids, load_expression,
                             chromosome_data, gene_data, training_associations, fit_gene,
                             scores_from_frame, metrics)
+from src.config import get_config, reference_bfile
 from src.utils import REPO_ROOT
 
-
-def balanced_pick(frame, n, seed, sampler='chromosome-interleaved'):
-    rng = np.random.default_rng(seed)
-    groups = list(frame.groupby(['Gene_Chr', 'Length_Bin', 'Density_Bin', 'Variability_Bin'], sort=True))
-    buckets = [rng.permutation(g.index).tolist() for _, g in groups]
-    if sampler == 'chromosome-interleaved':
-        # 'sorted' (pilot150) visited strata in string-sorted chromosome order, so a partial
-        # pass drew only from chromosomes 1, 10, 11, ... Instead, shuffle strata within each
-        # chromosome and take one stratum per chromosome in turn.
-        chromosomes = [key[0] for key, _ in groups]
-        order = rng.permutation(len(buckets))
-        rank, seen = {}, {}
-        for i in order:
-            rank[i] = seen.get(chromosomes[i], 0); seen[chromosomes[i]] = rank[i] + 1
-        buckets = [buckets[i] for i in sorted(order, key=lambda i: (rank[i], int(chromosomes[i])))]
-    chosen = []
-    while len(chosen) < min(n, len(frame)):
-        for bucket in buckets:
-            if bucket and len(chosen) < n:
-                chosen.append(bucket.pop())
-    return frame.loc[chosen].copy()
+SETTINGS = get_config()['expression_prediction']
+CIS_WINDOW_BP = get_config()['cis_window_bp']
 
 
 def prepare_genes(expression, groups):
@@ -52,12 +34,12 @@ def prepare_genes(expression, groups):
     genes['Training_Expression_SD'] = training.std(axis=1, ddof=1)
     genes['Training_Expression_Mean'] = training.mean(axis=1)
     for chrom, group in genes.groupby('Gene_Chr'):
-        positions = np.sort(pd.read_csv(REPO_ROOT/f'data/LDREF/1000G.EUR.{chrom}.bim',
+        positions = np.sort(pd.read_csv(f'{reference_bfile(chrom)}.bim',
                                        sep=r'\s+', header=None, usecols=[3])[3])
         genes.loc[group.index, 'Panel_Cis_SNPs'] = (
-            np.searchsorted(positions, group.Gene_End+500000, side='right')
-            - np.searchsorted(positions, np.maximum(1, group.Gene_Start-500000), side='left'))
-    genes['SNPs_Per_Mb'] = genes.Panel_Cis_SNPs / ((genes.Gene_Length+1000000)/1e6)
+            np.searchsorted(positions, group.Gene_End+CIS_WINDOW_BP, side='right')
+            - np.searchsorted(positions, np.maximum(1, group.Gene_Start-CIS_WINDOW_BP), side='left'))
+    genes['SNPs_Per_Mb'] = genes.Panel_Cis_SNPs / ((genes.Gene_Length+2*CIS_WINDOW_BP)/1e6)
     for source, destination in [('Gene_Length', 'Length_Bin'), ('SNPs_Per_Mb', 'Density_Bin'),
                                 ('Training_Expression_SD', 'Variability_Bin')]:
         genes[destination] = pd.qcut(genes[source].rank(method='first'), 3, labels=False)
@@ -264,9 +246,9 @@ def main():
     ap.add_argument('--run', default=PRIMARY_RUN)
     ap.add_argument('--sampler', choices=['chromosome-interleaved', 'sorted'], default='chromosome-interleaved',
                     help="'sorted' reproduces the superseded pilot150 draw")
-    ap.add_argument('--genes', type=int, default=150)
-    ap.add_argument('--candidates', type=int, default=660)
-    ap.add_argument('--seed', type=int, default=20261120)
+    ap.add_argument('--genes', type=int, default=SETTINGS['pilot_genes'])
+    ap.add_argument('--candidates', type=int, default=SETTINGS['pilot_candidates'])
+    ap.add_argument('--seed', type=int, default=SETTINGS['pilot_seed'])
     ap.add_argument('--stage', choices=['fit','evaluate','all'], default='fit')
     ap.add_argument('--all-genes', action='store_true', help='Explicit opt-in after reviewing pilot resource estimates')
     ap.add_argument('--max-models', type=int, default=0, help='Fit at most this many new models per invocation; 0 means no batch limit')

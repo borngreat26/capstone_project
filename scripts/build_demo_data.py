@@ -11,10 +11,11 @@ import pandas as pd
 from scipy.stats import linregress
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from src.config import get_config
 from src.prs import AMBIGUOUS_PAIRS, COMPLEMENT
 from src.utils import REPO_ROOT, run_plink
 
-SEED = 42
+SEED = get_config()['random_seed']  # 42
 CHROM, REGION_START, REGION_END = 22, 44_500_000, 47_000_000
 CAUSAL_SNPS, SIMULATED_HERITABILITY = 15, 0.5
 

@@ -1,4 +1,6 @@
 """BED half-open interval operations; SNP positions supplied as one-based coordinates."""
+import gzip
+
 import numpy as np
 import pandas as pd
 
@@ -26,3 +28,25 @@ def snp_counts(peaks,chrom,positions):
 
 def matching_peaks(peaks,chrom,start,end):
     return peaks.loc[peaks.Chrom.eq(str(chrom).removeprefix('chr')) & peaks.Start.lt(end) & peaks.End.gt(start)]
+
+
+def read_gencode_genes(path, gene_type='protein_coding', chromosomes=tuple(map(str, range(1, 23)))):
+    """Gene records from a (gzipped) GENCODE GTF: Gene_ID, Gene_Symbol, Chrom, Start_1based, End_1based.
+
+    GTF coordinates are one-based and inclusive; the half-open BED interval of a gene is
+    [Start_1based - 1, End_1based). Chromosome names are returned without a 'chr' prefix.
+    """
+    genes = []
+    with gzip.open(path, 'rt') as handle:
+        for line in handle:
+            if line.startswith('#'):
+                continue
+            f = line.rstrip().split('\t')
+            if f[2] != 'gene' or f[0].removeprefix('chr') not in chromosomes:
+                continue
+            attr = dict(x.strip().split(' ', 1) for x in f[8].strip(';').split(';') if x.strip())
+            attr = {k: v.strip('"') for k, v in attr.items()}
+            if attr.get('gene_type') != gene_type:
+                continue
+            genes.append([attr['gene_id'], attr['gene_name'], f[0].removeprefix('chr'), int(f[3]), int(f[4])])
+    return pd.DataFrame(genes, columns=['Gene_ID', 'Gene_Symbol', 'Chrom', 'Start_1based', 'End_1based'])

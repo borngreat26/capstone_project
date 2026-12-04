@@ -10,15 +10,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from src.annotation import read_peaks,snp_counts,interval_counts,matching_peaks
+from src.annotation import read_peaks,read_gencode_genes,snp_counts,interval_counts,matching_peaks
+from src.config import get_config
+from src.plotting import save_figure as save
 from src.utils import REPO_ROOT
 
-
-def save(fig,path):
-    fig.tight_layout()
-    fig.savefig(path.with_suffix('.png'),dpi=320)
-    fig.savefig(path.with_suffix('.pdf'))
-    plt.close(fig)
+CIS_WINDOW_BP=get_config()['cis_window_bp']
+ALPHA=get_config()['significance_alpha']
 
 
 def main():
@@ -42,7 +40,7 @@ def main():
         lift=pd.DataFrame({'c':'chr'+peaks.Chrom,'s':peaks.Start,'e':peaks.End,'id':np.arange(len(peaks))})
         lift.to_csv(bed,sep='\t',header=False,index=False)
         dest=data/'ENCFF421XIL.GRCh37.bed4';unmapped=data/'ENCFF421XIL.unmapped.bed'
-        subprocess.run([args.liftover,'-minMatch=0.95',str(bed),str(data/'hg38ToHg19.over.chain.gz'),str(dest),str(unmapped)],check=True)
+        subprocess.run([args.liftover,f"-minMatch={get_config()['atac']['liftover_min_match']}",str(bed),str(data/'hg38ToHg19.over.chain.gz'),str(dest),str(unmapped)],check=True)
         mapped=pd.read_csv(dest,sep='\t',header=None,names=['Chrom','Start','End','id'])
         if mapped.id.duplicated().any(): raise ValueError('Nonunique lifted peak')
         peaks=peaks.iloc[mapped.id].reset_index(drop=True).copy()
@@ -61,20 +59,10 @@ def main():
         Chain_SHA256=hashlib.sha256((data/'hg38ToHg19.over.chain.gz').read_bytes()).hexdigest())
     (out/'provenance.json').write_text(json.dumps(provenance,indent=2)+'\n')
     # GENCODE v12 gene entries are one-based inclusive: convert [start,end] to [start-1,end).
-    genes=[]
-    with gzip.open(REPO_ROOT/'data/quarter1_results/part1/gencode.v12.annotation.gtf.gz','rt') as handle:
-        for line in handle:
-            if line.startswith('#'): continue
-            f=line.rstrip().split('\t')
-            if f[2]!='gene' or f[0].removeprefix('chr') not in list(map(str,range(1,23))): continue
-            attr=dict(x.strip().split(' ',1) for x in f[8].strip(';').split(';') if x.strip())
-            attr={k:v.strip('"') for k,v in attr.items()}
-            if attr.get('gene_type')!='protein_coding': continue
-            genes.append([attr['gene_id'],attr['gene_name'],f[0].removeprefix('chr'),int(f[3]),int(f[4])])
-    genes=pd.DataFrame(genes,columns=['Gene_ID','Gene_Symbol','Chrom','Start_1based','End_1based'])
+    genes=read_gencode_genes(REPO_ROOT/'data/quarter1_results/part1/gencode.v12.annotation.gtf.gz')
     for chrom,group in genes.groupby('Chrom'):
         genes.loc[group.index,'Body_Peaks']=interval_counts(peaks,chrom,group.Start_1based-1,group.End_1based)
-        genes.loc[group.index,'Cis_Window_Peaks']=interval_counts(peaks,chrom,np.maximum(0,group.Start_1based-1-500000),group.End_1based+500000)
+        genes.loc[group.index,'Cis_Window_Peaks']=interval_counts(peaks,chrom,np.maximum(0,group.Start_1based-1-CIS_WINDOW_BP),group.End_1based+CIS_WINDOW_BP)
     for c in ['Body_Peaks','Cis_Window_Peaks']: genes[c]=genes[c].astype(int)
     genes.to_csv(out/'gene_annotation.tsv',sep='\t',index=False)
     leads=pd.read_csv(REPO_ROOT/'results/part1/table_B_gene_summary.tsv',sep='\t').head(4)
@@ -91,7 +79,7 @@ def main():
             chunk['ATAC_Peaks']=counts
             hit=chunk.loc[chunk.ATAC_Peaks.gt(0)]
             hit.to_csv(overlap_handle,sep='\t',index=False,header=first);first=False
-            for key,mask in [('All tested',np.ones(len(chunk),dtype=bool)),('BH significant',chunk.P_BH.lt(.05)),('Bonferroni significant',chunk.P_Bonferroni.lt(.05))]:
+            for key,mask in [('All tested',np.ones(len(chunk),dtype=bool)),('BH significant',chunk.P_BH.lt(ALPHA)),('Bonferroni significant',chunk.P_Bonferroni.lt(ALPHA))]:
                 sub=chunk.loc[mask];pair_counts[key][0]+=len(sub);pair_counts[key][1]+=int(sub.ATAC_Peaks.gt(0).sum())
                 # Identity includes SNP ID and genomic location to expose inconsistencies.
                 for r in sub[['SNP_ID','SNP_Chr','SNP_Position','ATAC_Peaks']].drop_duplicates().itertuples(index=False,name=None):
@@ -120,8 +108,8 @@ def main():
     for gene,g in loci.groupby('Gene_ID',sort=False):
         lead=g.loc[g.P_Value.idxmin()];ann=genes.set_index('Gene_ID').loc[gene]
         cases.append(dict(Gene_ID=gene,Gene=lead.Gene_Symbol,Lead_SNP=lead.SNP_ID,Lead_P=lead.P_Value,
-            Lead_Overlaps=bool(lead.ATAC_Peaks>0),BH_SNPs_Overlapping=int(g.loc[g.P_BH.lt(.05)&g.ATAC_Peaks.gt(0),'SNP_ID'].nunique()),
-            Bonferroni_SNPs_Overlapping=int(g.loc[g.P_Bonferroni.lt(.05)&g.ATAC_Peaks.gt(0),'SNP_ID'].nunique()),
+            Lead_Overlaps=bool(lead.ATAC_Peaks>0),BH_SNPs_Overlapping=int(g.loc[g.P_BH.lt(ALPHA)&g.ATAC_Peaks.gt(0),'SNP_ID'].nunique()),
+            Bonferroni_SNPs_Overlapping=int(g.loc[g.P_Bonferroni.lt(ALPHA)&g.ATAC_Peaks.gt(0),'SNP_ID'].nunique()),
             Body_Peaks=ann.Body_Peaks,Cis_Window_Peaks=ann.Cis_Window_Peaks))
     pd.DataFrame(cases).to_csv(out/'case_studies.tsv',sep='\t',index=False)
     plt.rcParams.update({'font.size':10,'pdf.fonttype':42})

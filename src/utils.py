@@ -4,7 +4,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from src.config import REPO_ROOT, get_config
 
 
 def plink2_path():
@@ -24,8 +24,9 @@ def plink2_path():
 
 
 def run_plink(arguments):
-    """Run PLINK2 with the project's thread and memory limits; show its output if it fails."""
-    command = [plink2_path(), *map(str, arguments), '--threads', '2', '--memory', '1024']
+    """Run PLINK2 with the configured thread and memory limits; show its output if it fails."""
+    limits = get_config()['plink']
+    command = [plink2_path(), *map(str, arguments), '--threads', str(limits['threads']), '--memory', str(limits['memory_mb'])]
     finished = subprocess.run(command, capture_output=True, text=True)
     if finished.returncode != 0:
         raise RuntimeError(f"PLINK2 failed: {' '.join(command)}\n{finished.stdout}\n{finished.stderr}")

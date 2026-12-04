@@ -12,10 +12,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from src.config import get_config, reference_bfile
+from src.plotting import save_figure as save
 from src.prediction import THRESHOLDS
 from src.prs import clump
 from src.utils import REPO_ROOT, run_plink
-from scripts.run_week7 import save
+
+PRS = get_config()['prs']
 
 
 def threshold_sensitivity():
@@ -31,17 +34,17 @@ def threshold_sensitivity():
         total=None;counts=np.zeros(len(THRESHOLDS),int);primary_ids=set()
         for chrom,table in harmonized.groupby('CHR'):
             prefix=wd/f'chr{int(chrom)}'
-            bfile=REPO_ROOT/f'data/LDREF/1000G.EUR.{int(chrom)}'
+            bfile=reference_bfile(chrom)
             if Path(str(prefix)+'.clumps').exists():
                 ids=pd.read_csv(str(prefix)+'.clumps',sep=r'\s+').ID
             else:
-                ids=clump(table,bfile,prefix,r2=.1,kb=250)
+                ids=clump(table,bfile,prefix,r2=PRS['clump_r2'],kb=PRS['clump_kb'])
             independent=table.loc[table.SNP.isin(ids)].copy()
             weights=independent[['SNP','A1']].copy()
             for j,cutoff in enumerate(THRESHOLDS):
                 weights[f'W{j}']=independent.BETA.where(independent.P.le(cutoff),0.)
                 counts[j]+=int(independent.P.le(cutoff).sum())
-            primary_ids.update(independent.loc[independent.P.le(.001),'SNP'])
+            primary_ids.update(independent.loc[independent.P.le(PRS['p_threshold']),'SNP'])
             weights.to_csv(str(prefix)+'_threshold_weights.tsv',sep='\t',index=False)
             run_plink(['--bfile',bfile,'--score',str(prefix)+'_threshold_weights.tsv',
                        '1','2','header-read','no-mean-imputation','cols=+scoresums',

@@ -19,10 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.eqtl import add_multiple_testing_columns, map_chromosome, summarize_genes
 from src.prs import (clump, gwas_qc, harmonize_to_reference, plot_prs_distribution, read_bim, relative_position,
                      score_bfile, select_weights)
+from src.config import get_config
 from src.utils import REPO_ROOT, plink2_path
 
 DEMO_DATA = REPO_ROOT / 'data/demo'
-P_THRESHOLD = 0.001  # Fixed in advance, the same cutoff as Week 5. It is never tuned on the demo individual.
+P_THRESHOLD = get_config()['prs']['p_threshold']  # Fixed in advance (Week 5 cutoff); never tuned on the demo individual.
 
 
 def run_eqtl_demo(output, work):
@@ -62,7 +63,7 @@ def run_prs_demo(output, work):
     """Same P+T functions planned for Part 2: QC, harmonize, clump, threshold, score, and compare."""
     reference_bfile, individual_bfile = DEMO_DATA / 'demo_reference', DEMO_DATA / 'demo_individual'
     gwas = pd.read_csv(DEMO_DATA / 'demo_gwas.tsv', sep='\t')
-    passed_qc = gwas_qc(gwas)
+    passed_qc = gwas_qc(gwas, get_config()['prs']['min_info'], get_config()['prs']['min_maf'])
     harmonized, counts = harmonize_to_reference(passed_qc, read_bim(reference_bfile))
     index_snps = clump(harmonized, reference_bfile, work / 'clump')
     weights = select_weights(harmonized, index_snps, P_THRESHOLD)

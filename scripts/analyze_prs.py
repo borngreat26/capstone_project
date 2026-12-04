@@ -8,8 +8,9 @@ import numpy as np
 import pandas as pd
 from scipy.stats import pearsonr,spearmanr
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from src.plotting import save_figure as save
+from src.prs import jaccard,residualize
 from src.utils import REPO_ROOT
-from scripts.run_week7 import save
 
 
 def heatmap(matrix,title,path,vmin=-1,vmax=1):
@@ -33,8 +34,7 @@ def main():
             sets[name]=set(weights.SNP);raw[name]=ref
     pcs=pd.read_csv(root/'pca/reference_pcs.tsv',sep='\t',dtype={'IID':str}).set_index('IID')
     if not set(z.index)<=set(pcs.index):raise ValueError('PCA sample mismatch')
-    x=np.column_stack([np.ones(len(z)),pcs.loc[z.index,['PC1','PC2']].to_numpy()])
-    residual=pd.DataFrame(z.to_numpy()-x@np.linalg.lstsq(x,z.to_numpy(),rcond=None)[0],index=z.index,columns=z.columns)
+    residual=residualize(z,pcs[['PC1','PC2']])
     residual.to_csv(root/'pc_adjusted_residuals.tsv',sep='\t')
     pear=z.corr(method='pearson');spearman=z.corr(method='spearman');adj=residual.corr()
     for name,m in [('pearson',pear),('spearman',spearman),('pc_adjusted_pearson',adj)]:m.to_csv(root/f'{name}_correlations.tsv',sep='\t')
@@ -43,7 +43,7 @@ def main():
         shared=len(sets[a]&sets[b]);union=len(sets[a]|sets[b]);n1,n2=len(sets[a]),len(sets[b])
         pairs.append(dict(Disease_A=a,Disease_B=b,Individuals=len(z),SNPs_A=n1,SNPs_B=n2,Pearson_R=pear.loc[a,b],Pearson_P=pearsonr(z[a],z[b]).pvalue,Spearman_R=spearman.loc[a,b],Spearman_P=spearmanr(z[a],z[b]).pvalue,PC1_PC2_Adjusted_R=adj.loc[a,b]))
         overlaps.append(dict(Disease_A=a,Disease_B=b,SNPs_A=n1,SNPs_B=n2,Shared=shared,Fraction_A=shared/n1,Fraction_B=shared/n2,Jaccard=shared/union))
-        jac.loc[a,b]=jac.loc[b,a]=shared/union
+        jac.loc[a,b]=jac.loc[b,a]=jaccard(sets[a],sets[b])
     pd.DataFrame(pairs).to_csv(root/'pairwise_correlations.tsv',sep='\t',index=False);pd.DataFrame(overlaps).to_csv(root/'snp_overlap.tsv',sep='\t',index=False)
     pcrows=[]
     for disease in z:

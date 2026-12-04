@@ -8,6 +8,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from src.config import AUTOSOMES, reference_bfile
+from src.plotting import save_figure
 from src.utils import run_plink
 
 COMPLEMENT = {'A': 'T', 'T': 'A', 'C': 'G', 'G': 'C'}
@@ -29,6 +31,11 @@ def gwas_qc(gwas, min_info=0.8, min_maf=0.01):
 def read_bim(bfile):
     """Read a PLINK .bim file; R1 and R2 are the two alleles in the reference panel."""
     return pd.read_csv(f'{bfile}.bim', sep=r'\s+', header=None, names=['CHR', 'SNP', 'CM', 'BP', 'R1', 'R2'])
+
+
+def read_panel(chromosomes=AUTOSOMES):
+    """Concatenate the reference panel's .bim files for the given autosomes."""
+    return pd.concat([read_bim(reference_bfile(c)) for c in chromosomes], ignore_index=True)
 
 
 def harmonize_to_reference(gwas, reference_variants):
@@ -82,8 +89,51 @@ def score_bfile(bfile, weights, work_prefix):
     run_plink(['--bfile', bfile, '--score', weights_path, '1', '2', '3', 'header-read', 'no-mean-imputation',
                'cols=+scoresums', '--out', work_prefix])
     scored = pd.read_csv(f'{work_prefix}.sscore', sep=r'\s+', dtype={'IID': str}).set_index('IID')
-    assert scored['ALLELE_CT'].eq(2 * len(weights)).all(), 'Some scoring SNPs were missing or had missing calls.'
+    if not scored['ALLELE_CT'].eq(2 * len(weights)).all():
+        raise ValueError('Some scoring SNPs were missing or had missing calls.')
     return scored['BETA_SUM'].rename('PRS')
+
+
+def score_by_chromosome(weights, work, bfile=None):
+    """Score each chromosome's weights separately and sum per person.
+
+    `bfile` overrides the per-chromosome reference panel (for a single-file target). The same people
+    must appear in every chromosome's output, otherwise the sum would silently drop or misalign them.
+    """
+    total = None
+    for chrom, group in weights.groupby('CHR'):
+        c = int(chrom)
+        scores = score_bfile(bfile or reference_bfile(c), group, Path(work) / f'score_chr{c}')
+        if not scores.index.is_unique:
+            raise ValueError('Nonunique person IDs')
+        if total is None:
+            total = scores
+        else:
+            if set(total.index) != set(scores.index):
+                raise ValueError('Reference individuals differ across chromosomes')
+            total = total + scores.reindex(total.index)
+    return total
+
+
+def standardize(scores):
+    """Z-score within the reference group: subtract the mean, divide by the sample SD (ddof=1)."""
+    return (scores - scores.mean()) / scores.std(ddof=1)
+
+
+def residualize(values, covariates):
+    """Residuals of each column of `values` after least-squares regression on an intercept plus `covariates`.
+
+    Rows are matched by index; `covariates` must contain every row of `values`.
+    """
+    x = np.column_stack([np.ones(len(values)), covariates.loc[values.index].to_numpy()])
+    fitted = x @ np.linalg.lstsq(x, values.to_numpy(), rcond=None)[0]
+    return pd.DataFrame(values.to_numpy() - fitted, index=values.index, columns=values.columns)
+
+
+def jaccard(a, b):
+    """Shared / union size of two SNP sets."""
+    a, b = set(a), set(b)
+    return len(a & b) / len(a | b)
 
 
 def relative_position(reference_scores, target_score):
@@ -103,7 +153,4 @@ def plot_prs_distribution(reference_scores, target_score, title, target_label, o
     ax.set(title=title, xlabel='Polygenic score (sum of beta x effect-allele dosage)', ylabel='Reference individuals')
     ax.legend(frameon=False)
     ax.spines[['top', 'right']].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(output_path, dpi=320)
-    fig.savefig(Path(output_path).with_suffix('.pdf'))
-    plt.close(fig)
+    save_figure(fig, output_path)
