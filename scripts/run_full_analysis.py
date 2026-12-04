@@ -15,7 +15,7 @@ from nbclient import NotebookClient
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.utils import REPO_ROOT, plink2_path
 
-NOTEBOOK = REPO_ROOT / 'notebooks/quarter1_project_public.ipynb'
+NOTEBOOK = REPO_ROOT / 'notebooks/quarter1_project.ipynb'
 WORKING_RESULTS = REPO_ROOT / 'data/quarter1_results/part1'
 PUBLISHED_RESULTS = REPO_ROOT / 'results/part1'
 REQUIRED_INPUTS = ['data/GD462.GeneQuantRPKM.50FN.samplename.resk10.txt',

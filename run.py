@@ -24,7 +24,7 @@ TARGETS = {
     'data': ('Check the manual inputs and fetch the selected GWASs and ENCODE files (~200 MB).',
              [[PY, 'scripts/fetch_part2_week7.py']]),
     'eqtl': ('Part 1 genome-wide cis-eQTL mapping (3-5 min, ~1.3 GB of working files). Re-executes '
-             'Part 1 of notebooks/quarter1_project_public.ipynb and copies tables to results/part1/.',
+             'Part 1 of notebooks/quarter1_project.ipynb and copies tables to results/part1/.',
              [[PY, 'scripts/run_full_analysis.py']]),
     'prs': ('Part 2 disease PRS on the public reference panel, PCA, score correlations and the '
             'threshold/eQTL-overlap exploration (~1 min). Public-only: never reads private genotypes.',

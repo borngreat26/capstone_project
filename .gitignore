@@ -247,7 +247,8 @@ genome_*.txt
 *.afreq
 *.acount
 
-# Local notebook with private outputs, and any copy of it, anywhere. Publish notebooks/weekly_tasks_public.ipynb instead.
+# Original local weekly notebook with personal Week 5 outputs, and any copy of it. Publish notebooks/weekly_tasks.ipynb,
+# whose 23andMe steps are skipped when no 23andMe file is present and whose personal outputs are cleared.
 quater1_weekly_tasks*.ipynb
 
 # Week 5 personal results, anywhere.
@@ -286,9 +287,7 @@ quater1_weekly_tasks*.ipynb
 # Selected GWAS effects remain local; source redistribution conditions may restrict sharing.
 /results/part2/*/weights.tsv
 
-# Local working notebook and complete paper collection include personal results.
-# The notebook was already tracked; use the release allowlist, not git add -a.
-/notebooks/quarter1_project.ipynb
+# The complete local paper collection includes personal results.
 /results/paper_figures/
 
 # Per-gene model intermediates and local paper handoff (may include target plots).

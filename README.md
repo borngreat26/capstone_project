@@ -65,10 +65,9 @@ The manuscript's numbers come from these tables and from the methods/results not
 └── docs/                       Methods/results notes, GWAS inventory, release checklist, LaTeX figure snippets
 ```
 
-`scripts/` also holds maintainer tools that build the published notebooks and paper folders
-(`make_public_notebook.py`, `public_week5_cells.py`, `public_week7_cells.py`, `update_*_notebook.py`,
-`export_paper_figures.py`, `render_locuszoom.py`, `build_demo_data.py`, `inspect_sumstats.py`). You do not need them
-to reproduce the results.
+`scripts/` also holds maintainer tools for the paper folders and demo (`export_paper_figures.py`,
+`private_part2_report.py`, `render_locuszoom.py`, `build_demo_data.py`, `inspect_sumstats.py`). You do not need them to
+reproduce the results.
 
 ## Environment setup
 
@@ -146,7 +145,7 @@ input is missing.
 |---|---|---|---|
 | `test` | `run_demo.py`, then the unit tests | nothing beyond the repo | ~10 s |
 | `data` | `fetch_part2_week7.py` | internet | ~200 MB download |
-| `eqtl` | Part 1 cells of `notebooks/quarter1_project_public.ipynb` (via `run_full_analysis.py`) | panel, expression | 3–5 min, ~1.3 GB |
+| `eqtl` | Part 1 cells of `notebooks/quarter1_project.ipynb` (via `run_full_analysis.py`) | panel, expression | 3–5 min, ~1.3 GB |
 | `prs` | `run_disease_prs.py --skip-private`, `run_pca.py`, `analyze_prs.py`, `expand_prs_exploration.py` | panel, GWASs | ~1 min |
 | `atac` | `run_week7.py` | Part 1 Table A, GENCODE, ENCODE files, liftOver | ~15 s |
 | `expression-prediction` | `verify_week4_prediction.py`, `run_expression_prediction.py --stage fit/evaluate`, `verify_prediction_experiment.py`, `analyze_expression_prediction.py` | panel, expression, Table A, Week 4 split | pilot fit ~1 min + ~450 MB genotype cache; reruns reuse saved models. A genome-wide run is projected at 14–56 min and ~0.9 GB |
@@ -160,7 +159,7 @@ Part 1, apart from the eQTL-overlap exploration, which reads Table A. `figures` 
 outputs.
 
 **Notes on specific stages**
-- **eqtl** executes the Part 1 cells of `notebooks/quarter1_project_public.ipynb` in place. Its saved outputs are
+- **eqtl** executes the Part 1 cells of `notebooks/quarter1_project.ipynb` in place. Its saved outputs are
   refreshed, and the later report sections are left untouched.
 - **prs** is public-only through `run.py`. Running `scripts/run_disease_prs.py` without `--skip-private` also
   compares a private target if its converted genotypes exist locally. Those outputs are written only to the ignored
@@ -178,16 +177,22 @@ outputs.
 2. **Public-data reproduction:** download the data above, then run `python run.py all`. This reproduces Part 1, the
    public PRS, PCA and correlation results, Week 7 and the prediction pilot. These are all committed tables except
    the private comparisons.
-3. **Full reproduction including the individual comparison:** needs the private 23andMe file, which cannot be
-   shared. The public notebooks replace that comparison with a randomly chosen public participant (NA20792).
+3. **Full reproduction including the individual comparison:** needs a 23andMe raw file. The original one is private
+   and is never shared. Without one, the notebooks skip those steps with a message. Add your own `genome_*.txt` to
+   `data/` to run them on your genotypes.
 
 ## Notebooks
 
 | Notebook | Purpose |
 |---|---|
-| `notebooks/quarter1_project_public.ipynb` | Main report: Part 1 eQTL steps 1–5, expression prediction, Part 2 PRS/PCA/correlations, PRS exploration and Week 7, with figures. The Part 1 cells are what `run.py eqtl` executes. The later sections read saved results. |
-| `notebooks/weekly_tasks_public.ipynb` | Record of the Weeks 1–7 course tasks with original outputs. Week 5 runs on public participant NA20792. Weeks 3, 4 and 6 read small hand-prepared GENCODE extracts, so this notebook is not a one-command reproduction. |
-| `notebooks/quarter1_project.ipynb` (local, ignored) | Working copy that also shows the private target's results. Never publish it. |
+| `notebooks/quarter1_project.ipynb` | Main report: Part 1 eQTL steps 1–5, expression prediction, Part 2 PRS/PCA/correlations, the individual 23andMe comparison, PRS exploration and Week 7, with figures. The Part 1 cells are what `run.py eqtl` executes. The later sections read saved results. |
+| `notebooks/weekly_tasks.ipynb` | Weeks 1–7 course tasks with their original outputs. Weeks 3, 4 and 6 read small hand-prepared GENCODE extracts, so this notebook is not a one-command reproduction. |
+
+**23andMe steps.** Week 5 and the Part 2 individual comparison need a personal 23andMe raw file. If no `genome_*.txt`
+is in `data/`, those cells print `No 23andMe data found in data/ - skipping ...` and the rest of the notebook runs.
+To include them, add your own 23andMe file to `data/`. Then run Week 5 of `weekly_tasks.ipynb` (converts it to
+PLINK), `scripts/run_disease_prs.py` and `scripts/private_part2_report.py`. The original analyst's file is never
+committed, and the saved outputs of these cells are cleared.
 
 Notebooks open from the repository root or from `notebooks/`; their first cell switches to the root. Their figures
 are saved in the notebook outputs, so no image files need to be committed.
@@ -238,9 +243,8 @@ python -m unittest discover -s tests -v     # tests only (pytest tests/ also wor
 ## Limitations and privacy
 
 - **Personal genotypes are excluded.** The Week 5 / Part 2 individual's 23andMe file, its converted files and every
-  result derived from it stay on the analyst's computer. `.gitignore` blocks them repository-wide. Earlier commits,
-  including commits on `main`, contain a since-untracked working notebook (`notebooks/quarter1_project.ipynb`) that
-  displays the target's derived results. Untracking a file does not remove it from Git history.
+  result derived from it stay on the analyst's computer. `.gitignore` blocks them repository-wide, and the notebooks
+  skip those steps when the file is absent.
 - **cis-eQTLs are associations.** A significant SNP may only tag the causal variant through LD. The model has no
   covariates for ancestry or technical factors.
 - **PRS percentiles are ranks within 489 European-ancestry people.** They are not absolute disease risk and may not

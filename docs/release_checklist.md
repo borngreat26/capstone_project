@@ -15,8 +15,10 @@ are regenerated with the `run.py` targets listed in README.md ("Figures").
 
 - [x] Git history reviewed: the only earlier commit contains `.gitignore` and `README.md`.
 - [x] `.gitignore` excludes personal genotype files everywhere in the repository, not only in `data/`.
-- [x] The local weekly notebook is ignored. `notebooks/weekly_tasks_public.ipynb` is the version to publish.
-- [x] Public Week 5: the private section is left out and replaced by the same workflow on a public participant.
+- [x] The original local weekly notebook is ignored. `notebooks/weekly_tasks.ipynb` is the version to publish.
+- [x] Notebooks: every 23andMe step is wrapped in `if not HAS_23ANDME` (skips with a message when no `data/genome_*.txt`
+  exists) and those cells' outputs are cleared before committing. Check with
+  `git grep -il tiffany -- '*.ipynb'` that no personal values appear in outputs.
 - [x] Demo genotypes contain only people from the public 1000 Genomes panel.
 - [x] Owner reviewed the items below that needed a decision.
 
@@ -52,8 +54,8 @@ Decided by the repository owner on 2026-11-06:
 
 ## Part 2 and Week 7 release review
 
-- `notebooks/quarter1_project.ipynb` displays personal target results. It is ignored and was
-  removed from tracking (`git rm --cached`); publish `notebooks/quarter1_project_public.ipynb`.
+- `notebooks/quarter1_project.ipynb` is the single project notebook. Its 23andMe comparison cells skip without a
+  23andMe file; clear their outputs before committing if you ran them with personal data.
 - `results/paper_figures/` and `paper/figures/` are ignored local paper collections that include
   personal figures. Only `results/paper_figures_public/` is public.
 - Keep `data/private_part2/`, `data/week5_results/`, all original GWAS archives and selected
