@@ -3,9 +3,13 @@
 Run this before every push:
 
 ```bash
-python -m unittest discover -s tests
+python run.py test                       # public demo + unit tests
 git status --short
+git diff --cached --name-only            # no data/, genotype, 23andMe or image files
 ```
+
+Generated figures (`*.png`, `*.pdf`, `*.svg`, `*.jpg` under `results/` and `paper/`) are ignored and
+are regenerated with the `run.py` targets listed in README.md ("Figures").
 
 ## Privacy
 
