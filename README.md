@@ -165,7 +165,9 @@ outputs.
   `data/private_part2/`.
 - **expression-prediction** is a frozen, immutable experiment. `plan.json` records checksums of its inputs. If an
   input changes, for example after Table A is regenerated, the fit stage refuses to continue. Start a new experiment
-  with `--run <new_name>` instead. A held-out test set is scored once; reruns reuse the saved metrics. A genome-wide
+  with `--run <new_name>` instead. Rerunning Part 1 rewrites Table A; if only its gzip timestamp changed (all
+  `results/part1/` tables stay identical), `python scripts/record_table_a_rewrite.py` records that and the frozen run
+  continues. A held-out test set is scored once; reruns reuse the saved metrics. A genome-wide
   run requires the explicit `--all-genes` flag and has **not** been launched.
 
 ### Three levels of reproduction
@@ -258,6 +260,8 @@ python -m unittest discover -s tests -v     # tests only (pytest tests/ also wor
 - **`Target 'X' needs N missing input(s)`:** download the files in "Data", or use `python run.py test`.
 - **`Run configuration/input changed. Use a new --run name`:** an input of the frozen prediction pilot changed (see
   "Notes on specific stages").
+- **`No module named 'numpy'` (or `run.py` says modules are missing):** you are in the wrong Python, e.g. conda
+  `(base)`. Run `conda activate capstone`.
 - **`ModuleNotFoundError: src`:** run commands from the repository root.
 
 ## References

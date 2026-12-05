@@ -7,7 +7,7 @@ import pandas as pd
 from scipy.stats import linregress
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from src.prediction import (RESULTS,WORK,PRIMARY_RUN,digest,metrics,best_threshold,split_ids,load_expression,
-                            chromosome_data,gene_data,scores_from_frame)
+                            chromosome_data,gene_data,scores_from_frame,discovery_table_digest)
 from src.utils import REPO_ROOT
 
 def main():
@@ -16,7 +16,9 @@ def main():
     result=pd.read_csv(out/'gene_prediction_results.tsv',sep='\t')
     frozen=json.loads((out/'frozen_experiment.json').read_text())
     assert digest(out/'cohort.tsv')==frozen['Cohort_SHA256']
-    assert digest(REPO_ROOT/'data/quarter1_results/part1/table_A_genome_wide_cis_eqtl.tsv.gz')==json.loads((out/'plan.json').read_text())['Discovery_Table_A_SHA256']
+    if discovery_table_digest(out)!=json.loads((out/'plan.json').read_text())['Discovery_Table_A_SHA256']:
+        raise SystemExit('Part 1 Table A differs from the one this frozen run recorded. If only its gzip timestamp changed, '
+                         f'record the rewrite with scripts/record_table_a_rewrite.py --run {run}; otherwise start a new --run.')
     annotation=pd.read_csv(REPO_ROOT/'data/quarter1_results/part1/protein_coding_genes.tsv',sep='\t')
     assert set(result.Gene_ID)<=set(annotation.Gene_ID)
     expression=load_expression();rows=[];validation_tables=[]
@@ -62,6 +64,6 @@ def main():
     features=pd.read_csv(out/'candidate_training_features.tsv',sep='\t')
     features.loc[features.Exclusion.notna()].to_csv(out/'candidate_exclusions.tsv',sep='\t',index=False)
     result.loc[result.SNPs.eq(0),['Gene_ID','Gene','Status']].to_csv(out/'unmodeled_cohort_genes.tsv',sep='\t',index=False)
-    print(f'Verified {len(rows)} frozen models, training-only effects/calibration/LD, validation selection, and saved test metrics. Discovery SHA256 unchanged.')
+    print(f'Verified {len(rows)} frozen models, training-only effects/calibration/LD, validation selection, and saved test metrics. Discovery Table A matches the frozen plan.')
 
 if __name__=='__main__':main()

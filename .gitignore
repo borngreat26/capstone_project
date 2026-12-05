@@ -302,6 +302,7 @@ quater1_weekly_tasks*.ipynb
 /results/expression_prediction/*/frozen_experiment.json
 /results/expression_prediction/*/test_evaluation.json
 /results/expression_prediction/*/genotype_provenance.json
+/results/expression_prediction/*/discovery_table_rewrites.json
 /results/expression_prediction/*/fit_runtime.json
 
 # ---------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.prediction import (THRESHOLDS, WORK, RESULTS, PRIMARY_RUN, balanced_pick, digest, split_ids, load_expression,
                             chromosome_data, gene_data, training_associations, fit_gene,
-                            scores_from_frame, metrics)
+                            scores_from_frame, metrics, discovery_table_digest)
 from src.config import get_config, reference_bfile
 from src.utils import REPO_ROOT
 
@@ -60,7 +60,7 @@ def fit(args):
               'Validation_Tie_Rule': 'Largest p-value cutoff on a predictive R2 tie',
               'Input_Expression_SHA256': digest(REPO_ROOT/'data/GD462.GeneQuantRPKM.50FN.samplename.resk10.txt'),
               'Split_SHA256': {k: digest(REPO_ROOT/f'data/week4_results/{k}.keep') for k in groups},
-              'Discovery_Table_A_SHA256': digest(REPO_ROOT/'data/quarter1_results/part1/table_A_genome_wide_cis_eqtl.tsv.gz')}
+              'Discovery_Table_A_SHA256': discovery_table_digest(out)}
     if args.sampler != 'sorted':  # pilot150 predates this key; omitting it keeps its frozen plan valid
         config['Sampler'] = args.sampler
     plan = out/'plan.json'
