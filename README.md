@@ -86,7 +86,8 @@ you must install PLINK2 (and liftOver, for Week 7) yourself.
 **Tested on:** macOS arm64 with a fresh environment built from `environment.yml`. On 2026-12-04 the 58 tests passed,
 and the Part 2 and Week 7 stages reproduced every committed table byte for byte. The test suite also passes on Python
 3.14 with pandas 3.0 and SciPy 1.18. There, some p-values differ from the committed tables in the 14th–15th significant
-digit. Linux x86_64 is expected to work through Docker but was not re-tested in this revision. Windows is untested.
+digit. The Docker image (Linux arm64) also builds and passes the demo and tests (7 tests that need full local data or
+committed result tables skip). Linux x86_64 and Windows are untested.
 
 ### Docker
 
@@ -97,8 +98,8 @@ docker run --rm capstone-q1 python -m unittest discover -s tests -v  # tests
 ```
 
 The image copies only `environment.yml`, `run.py`, `config/`, `src/`, `scripts/`, `tests/` and `data/demo/`. Full
-datasets, private files, notebooks and local binaries are never copied. The image was not rebuilt for this revision
-because the Docker daemon was unavailable. On Apple Silicon, Docker builds for `linux/arm64` by default. If a
+datasets, private files, notebooks and local binaries are never copied. On 2026-12-04 the image built on Apple Silicon (linux/arm64) and the demo
+and tests passed in it. On Apple Silicon, Docker builds for `linux/arm64` by default. If a
 Bioconda package is missing for that platform, or to match x86 servers, build with `--platform linux/amd64`
 (slower under emulation). To run a full-data
 stage in the container, mount your local inputs at `/workspace/data` and an output folder at
