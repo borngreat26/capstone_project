@@ -182,9 +182,7 @@ python scripts/verify_prediction_experiment.py
 python scripts/analyze_expression_prediction.py
 python scripts/expand_prs_exploration.py
 python scripts/write_prediction_notes.py
-python scripts/update_research_notebook.py
-python scripts/make_paper_support.py
-python scripts/export_paper_figures.py --include-private
+python scripts/write_part2_week7_notes.py
 ```
 
 Uses the repository Conda/Docker configuration. The prediction expansion added no packages;

@@ -36,8 +36,7 @@ These come from the committed tables under `results/`:
 | Disease PRS (489 EUR people) | 229 (RA), 250 (T2D), 3,556 (SCZ) scoring SNPs at p ≤ 0.001 | `results/part2/prs_summary.tsv` |
 | ATAC-seq overlap (unique SNPs) | 1.61% of all tested, 3.74% of BH-significant, 4.79% of Bonferroni-significant | `results/week7/snp_overlap_summary.tsv` |
 
-The manuscript's numbers come from these tables and from the methods/results notes generated from them (`docs/` and
-`results/paper_figures_public/*.md`). `python run.py figures` regenerates the notes from the saved tables.
+The detailed methods/results notes in `docs/` are generated from these tables; `python run.py notes` regenerates them.
 
 ## Repository structure
 
@@ -62,11 +61,11 @@ The manuscript's numbers come from these tables and from the methods/results not
 ├── data/demo/                  Small public demo dataset, committed (see data/demo/README.md)
 ├── data/                       Everything else here is local and ignored by Git
 ├── results/                    Summary tables (committed); figures and large intermediates (ignored)
-└── docs/                       Methods/results notes, GWAS inventory, release checklist, LaTeX figure snippets
+└── docs/                       Methods/results notes, GWAS inventory, release checklist
 ```
 
-`scripts/` also holds maintainer tools for the paper folders and demo (`export_paper_figures.py`,
-`private_part2_report.py`, `render_locuszoom.py`, `build_demo_data.py`, `inspect_sumstats.py`). You do not need them to
+`scripts/` also holds maintainer tools (`private_part2_report.py`, `render_locuszoom.py`, `build_demo_data.py`,
+`inspect_sumstats.py`). You do not need them to
 reproduce the results.
 
 ## Environment setup
@@ -149,13 +148,13 @@ input is missing.
 | `prs` | `run_disease_prs.py --skip-private`, `run_pca.py`, `analyze_prs.py`, `expand_prs_exploration.py` | panel, GWASs | ~1 min |
 | `atac` | `run_week7.py` | Part 1 Table A, GENCODE, ENCODE files, liftOver | ~15 s |
 | `expression-prediction` | `verify_week4_prediction.py`, `run_expression_prediction.py --stage fit/evaluate`, `verify_prediction_experiment.py`, `analyze_expression_prediction.py` | panel, expression, Table A, Week 4 split | pilot fit ~1 min + ~450 MB genotype cache; reruns reuse saved models. A genome-wide run is projected at 14–56 min and ~0.9 GB |
-| `figures` | `make_paper_support.py`, `write_prediction_notes.py`, `export_paper_figures.py` | saved results | seconds |
-| `all` | `data`, then `eqtl` only if Table A is missing, then `prs`, `atac`, `expression-prediction`, `figures` | all of the above | |
+| `notes` | `write_part2_week7_notes.py`, `write_prediction_notes.py` | saved results | seconds |
+| `all` | `data`, then `eqtl` only if Table A is missing, then `prs`, `atac`, `expression-prediction`, `notes` | all of the above | |
 | `clean` | deletes `results/demo/*` and Python caches only | | |
 
 **Pipeline order.** `eqtl` produces Table A (`data/quarter1_results/part1/table_A_genome_wide_cis_eqtl.tsv.gz`,
 6.6 M rows). `atac` and `expression-prediction` read it and never rerun the regressions. `prs` is independent of
-Part 1, apart from the eQTL-overlap exploration, which reads Table A. `figures` only collects and summarizes saved
+Part 1, apart from the eQTL-overlap exploration, which reads Table A. `notes` only summarizes saved
 outputs.
 
 **Notes on specific stages**
@@ -199,7 +198,7 @@ are saved in the notebook outputs, so no image files need to be committed.
 
 ## Figures
 
-Generated images (`*.png`, `*.pdf`, `*.svg`, `*.jpg`) under `results/` and `paper/` are ignored by Git. To regenerate
+Generated images (`*.png`, `*.pdf`, `*.svg`, `*.jpg`) under `results/` are ignored by Git. To regenerate
 them:
 
 | Figures | Written to | Command |
@@ -211,10 +210,6 @@ them:
 | ATAC-seq overlap, RPS26 accessibility, gene overlap | `results/week7/figures/` | `python run.py atac` |
 | Prediction pilot | `results/expression_prediction/pilot150_v2/figures/` | `python run.py expression-prediction` |
 | Demo plots | `results/demo/` | `python run.py demo` |
-| Paper collection (reference-only) | `results/paper_figures_public/` | `python run.py figures` (copies the figures above) |
-
-`results/figure_inventory.tsv` lists every figure with its source and caption. `docs/paper_figures.tex` has LaTeX
-figure environments.
 
 ## Tests
 

@@ -39,11 +39,10 @@ TARGETS = {
                                [PY, 'scripts/run_expression_prediction.py', '--stage', 'evaluate'],
                                [PY, 'scripts/verify_prediction_experiment.py'],
                                [PY, 'scripts/analyze_expression_prediction.py']]),
-    'figures': ('Collect saved figures into results/paper_figures_public/ and rebuild the methods/results notes '
-                'and figure inventory. Plots themselves are drawn by the eqtl/prs/atac/expression-prediction stages.',
-                [[PY, 'scripts/make_paper_support.py'], [PY, 'scripts/write_prediction_notes.py'],
-                 [PY, 'scripts/export_paper_figures.py']]),
-    'all': ('data, eqtl (only if Table A is missing), prs, atac, expression-prediction, figures.', None),
+    'notes': ('Rebuild the methods/results notes in docs/ from the saved result tables (seconds). Plots are '
+              'drawn by the eqtl/prs/atac/expression-prediction stages.',
+              [[PY, 'scripts/write_part2_week7_notes.py'], [PY, 'scripts/write_prediction_notes.py']]),
+    'all': ('data, eqtl (only if Table A is missing), prs, atac, expression-prediction, notes.', None),
     'clean': ('Delete demo outputs and Python caches only. Never touches data/, results tables or notebooks.', None),
     'help': ('Show this list.', None),
 }
@@ -102,7 +101,7 @@ def build(target):
         build('data')
         if not (ROOT / TABLE_A).exists():
             build('eqtl')
-        for stage in ('prs', 'atac', 'expression-prediction', 'figures'):
+        for stage in ('prs', 'atac', 'expression-prediction', 'notes'):
             build(stage)
         return
     if target == 'data':

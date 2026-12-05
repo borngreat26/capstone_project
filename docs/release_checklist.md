@@ -8,7 +8,7 @@ git status --short
 git diff --cached --name-only            # no data/, genotype, 23andMe or image files
 ```
 
-Generated figures (`*.png`, `*.pdf`, `*.svg`, `*.jpg` under `results/` and `paper/`) are ignored and
+Generated figures (`*.png`, `*.pdf`, `*.svg`, `*.jpg` under `results/`) are ignored and
 are regenerated with the `run.py` targets listed in README.md ("Figures").
 
 ## Privacy
@@ -56,8 +56,6 @@ Decided by the repository owner on 2026-11-06:
 
 - `notebooks/quarter1_project.ipynb` is the single project notebook. Its 23andMe comparison cells skip without a
   23andMe file; clear their outputs before committing if you ran them with personal data.
-- `results/paper_figures/` and `paper/figures/` are ignored local paper collections that include
-  personal figures. Only `results/paper_figures_public/` is public.
 - Keep `data/private_part2/`, `data/week5_results/`, all original GWAS archives and selected
   GWAS weight files local. Source redistribution conditions also apply to original effects.
 - Detailed Week 7 associations, lifted peaks and SNP/peak links can be regenerated and are
