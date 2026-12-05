@@ -1,7 +1,7 @@
 # Weekly Tasks: Results and Takeaways
 
 Findings from DSC 180A Weeks 1–6. The code and plots are in the weekly notebook
-([public copy](notebooks/weekly_tasks_public.ipynb)). All associations come from additive models with no covariates,
+([notebook](notebooks/weekly_tasks.ipynb)). All associations come from additive models with no covariates,
 in people of European ancestry and one cell type. They are associations, not proof of a causal effect.
 
 ## Week 1: Reading the Data
@@ -150,8 +150,9 @@ excluded no gene, so it could not affect the selection.
 
 ## Week 5: 23andMe and Height Polygenic Scores
 
-The original analysis used a private 23andMe file, and those personal results are not in this repository. The public
-notebook runs the same workflow on **NA20792**, one person chosen at random (seed 42) from the 1000 Genomes EUR panel.
+The original analysis used a private 23andMe file, and those personal results are not in this repository. In the
+notebook, the 23andMe steps are skipped unless you add your own 23andMe file to `data/`. An earlier public version of
+the notebook (in Git history) ran the same workflow on **NA20792**, one person chosen at random (seed 42) from the 1000 Genomes EUR panel.
 These results are that participant's and do not reproduce the private analysis.
 
 | Quantity | Result |

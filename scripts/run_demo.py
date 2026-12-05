@@ -19,10 +19,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.eqtl import add_multiple_testing_columns, map_chromosome, summarize_genes
 from src.prs import (clump, gwas_qc, harmonize_to_reference, plot_prs_distribution, read_bim, relative_position,
                      score_bfile, select_weights)
+from src.config import get_config
 from src.utils import REPO_ROOT, plink2_path
 
 DEMO_DATA = REPO_ROOT / 'data/demo'
-P_THRESHOLD = 0.001  # Fixed in advance, the same cutoff as Week 5. It is never tuned on the demo individual.
+P_THRESHOLD = get_config()['prs']['p_threshold']  # Fixed in advance (Week 5 cutoff); never tuned on the demo individual.
 
 
 def run_eqtl_demo(output, work):
@@ -51,7 +52,8 @@ def run_eqtl_demo(output, work):
     ax.legend(frameon=False)
     ax.spines[['top', 'right']].set_visible(False)
     fig.tight_layout()
-    fig.savefig(output / 'demo_eqtl_top_gene.png', dpi=180)
+    fig.savefig(output / 'demo_eqtl_top_gene.png', dpi=320)
+    fig.savefig(output / 'demo_eqtl_top_gene.pdf')
     plt.close(fig)
     print(f'cis-eQTL demo: {len(summary)} genes, {len(associations):,} SNP-gene tests, '
           f"strongest gene {summary.loc[top_gene, 'Gene_Symbol']} (p = {summary['Min_P_Value'].iloc[0]:.2e})")
@@ -61,7 +63,7 @@ def run_prs_demo(output, work):
     """Same P+T functions planned for Part 2: QC, harmonize, clump, threshold, score, and compare."""
     reference_bfile, individual_bfile = DEMO_DATA / 'demo_reference', DEMO_DATA / 'demo_individual'
     gwas = pd.read_csv(DEMO_DATA / 'demo_gwas.tsv', sep='\t')
-    passed_qc = gwas_qc(gwas)
+    passed_qc = gwas_qc(gwas, get_config()['prs']['min_info'], get_config()['prs']['min_maf'])
     harmonized, counts = harmonize_to_reference(passed_qc, read_bim(reference_bfile))
     index_snps = clump(harmonized, reference_bfile, work / 'clump')
     weights = select_weights(harmonized, index_snps, P_THRESHOLD)
@@ -94,6 +96,22 @@ def run_prs_demo(output, work):
           f"z = {position['Target_Z_Score']:.2f} | score vs simulated phenotype r = {correlation:.2f}")
 
 
+def run_atac_demo(output):
+    """Clearly synthetic GRCh37 peaks demonstrate coordinate overlap only."""
+    from src.annotation import read_peaks, snp_counts
+    peaks = read_peaks(DEMO_DATA / 'demo_atac.bed')
+    associations = pd.read_csv(output / 'demo_eqtl_associations.tsv', sep='\t')
+    snps = associations[['CHR', 'SNP', 'POS']].drop_duplicates().copy()
+    snps['Synthetic_ATAC_Peaks'] = 0
+    for chrom, group in snps.groupby('CHR'):
+        snps.loc[group.index, 'Synthetic_ATAC_Peaks'] = snp_counts(peaks, chrom, group.POS)
+    snps.to_csv(output / 'demo_atac_overlap.tsv', sep='\t', index=False)
+    summary = pd.DataFrame([{'Dataset': 'Synthetic peaks; public demo SNPs', 'Unique_SNPs': len(snps),
+                             'Overlapping_SNPs': int(snps.Synthetic_ATAC_Peaks.gt(0).sum())}])
+    summary.to_csv(output / 'demo_atac_summary.tsv', sep='\t', index=False)
+    print(summary.to_string(index=False))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=REPO_ROOT / 'results/demo', help='Folder for the demo outputs')
@@ -103,6 +121,7 @@ def main():
     print('Using PLINK2 at:', plink2_path())
     run_eqtl_demo(args.output, work)
     run_prs_demo(args.output, work)
+    run_atac_demo(args.output)
     print(f'Finished. Outputs are in {args.output}')
     print('Workflow demonstration only: simulated GWAS, small region, not a disease-risk estimate.')
 

@@ -1,0 +1,14 @@
+**
+!environment.yml
+!run.py
+!config/
+!config/*.json
+!src/
+!src/*.py
+!scripts/
+!scripts/*.py
+!tests/
+!tests/*.py
+!data/
+!data/demo/
+!data/demo/**

@@ -1,0 +1,10 @@
+# Python packages only, mirroring environment.yml (the primary, tested environment).
+# PLINK2, liftOver, BCFtools and bedtools are not pip packages: install them with
+# `conda env create -f environment.yml` or by hand (see README.md).
+numpy==2.2.*
+pandas==2.2.*
+scipy==1.16.*
+matplotlib==3.10.*
+nbclient==0.10.*
+nbformat==5.10.*
+ipykernel==6.29.*
