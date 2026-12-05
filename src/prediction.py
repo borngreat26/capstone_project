@@ -28,6 +28,41 @@ def digest(path):
     return h.hexdigest()
 
 
+TABLE_A = REPO_ROOT / 'data/quarter1_results/part1/table_A_genome_wide_cis_eqtl.tsv.gz'
+TABLE_A_REWRITES = 'discovery_table_rewrites.json'
+
+
+def content_digest(path):
+    """SHA256 of a gzip file's decompressed content, which a gzip header timestamp does not affect."""
+    import gzip
+    h = hashlib.sha256()
+    with gzip.open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def discovery_table_digest(out, table=TABLE_A):
+    """Table A SHA256 to compare with a run's plan.json.
+
+    Rerunning Part 1 re-gzips Table A, and the gzip header stores the write time, so the file hash changes even when
+    the associations do not. A rewrite that was checked against the frozen run is listed in `out`/TABLE_A_REWRITES
+    by file and content hash; for such a file the plan's original hash is returned. Any other file returns its own
+    hash, so a real change to the discovery table still stops a frozen run.
+    """
+    current = digest(table)
+    plan, record = Path(out) / 'plan.json', Path(out) / TABLE_A_REWRITES
+    if not plan.exists() or not record.exists():
+        return current
+    recorded = json.loads(plan.read_text())['Discovery_Table_A_SHA256']
+    accepted = json.loads(record.read_text())
+    if accepted.get('Original_File_SHA256') != recorded:
+        return current
+    if current in accepted['Accepted_File_SHA256'] or content_digest(table) in accepted['Accepted_Content_SHA256']:
+        return recorded
+    return current
+
+
 def metrics(observed, predicted):
     observed, predicted = np.asarray(observed, float), np.asarray(predicted, float)
     if observed.shape != predicted.shape or not (np.isfinite(observed).all() and np.isfinite(predicted).all()):

@@ -6,7 +6,8 @@ from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
-from src.prediction import metrics, best_threshold, training_associations, fit_gene
+from src.prediction import (metrics, best_threshold, training_associations, fit_gene, digest, content_digest,
+                            discovery_table_digest)
 
 
 class PredictionTests(unittest.TestCase):
@@ -50,6 +51,35 @@ class PredictionTests(unittest.TestCase):
             v1 = pd.read_csv(Path(directory)/'a/validation.tsv',sep='\t')
             v3 = pd.read_csv(Path(directory)/'c/validation.tsv',sep='\t')
             np.testing.assert_allclose(v1[['Intercept','Slope']],v3[['Intercept','Slope']])
+
+
+class DiscoveryTableTests(unittest.TestCase):
+    """A re-gzipped Table A with the same content is accepted only once recorded; changed content never is."""
+
+    def test_regzipped_table_needs_a_matching_content_record(self):
+        import gzip, json
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            table = folder / 'table_A.tsv.gz'
+            def write(text, mtime):
+                with open(table, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=mtime) as handle:
+                    handle.write(text)
+            write(b'SNP\tP\nrs1\t0.01\n', 1)
+            original = digest(table)
+            (folder / 'plan.json').write_text(json.dumps({'Discovery_Table_A_SHA256': original}))
+            self.assertEqual(discovery_table_digest(folder, table), original)
+            write(b'SNP\tP\nrs1\t0.01\n', 2)  # same table, new gzip timestamp
+            rewritten = digest(table)
+            self.assertNotEqual(rewritten, original)
+            self.assertEqual(discovery_table_digest(folder, table), rewritten)  # unrecorded: still refused
+            (folder / 'discovery_table_rewrites.json').write_text(json.dumps({
+                'Original_File_SHA256': original, 'Accepted_File_SHA256': [rewritten],
+                'Accepted_Content_SHA256': [content_digest(table)]}))
+            self.assertEqual(discovery_table_digest(folder, table), original)
+            write(b'SNP\tP\nrs1\t0.01\n', 3)  # another rewrite of the same content: matched by content
+            self.assertEqual(discovery_table_digest(folder, table), original)
+            write(b'SNP\tP\nrs1\t0.02\n', 2)  # changed association
+            self.assertNotEqual(discovery_table_digest(folder, table), original)
 
 
 if __name__ == '__main__': unittest.main()

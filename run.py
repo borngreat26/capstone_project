@@ -60,6 +60,15 @@ def run(command):
     subprocess.run(command, cwd=ROOT, check=True)
 
 
+def check_environment():
+    """Stop early with a clear message when run outside the project environment."""
+    import importlib.util
+    missing = [name for name in ('numpy', 'pandas', 'scipy', 'matplotlib') if importlib.util.find_spec(name) is None]
+    if missing:
+        sys.exit(f"This Python ({PY}) is missing {', '.join(missing)}. Activate the project environment first: "
+                 '`conda activate capstone` (create it with `conda env create -f environment.yml`).')
+
+
 def require(target):
     missing = [path for path in REQUIREMENTS.get(target, []) if not (ROOT / path).exists()]
     if missing:
@@ -94,6 +103,7 @@ def build(target):
         return
     if target == 'clean':
         return clean()
+    check_environment()
     if target == 'test':
         run([PY, 'scripts/run_demo.py'])
         return run([PY, '-m', 'unittest', 'discover', '-s', 'tests', '-v'])
